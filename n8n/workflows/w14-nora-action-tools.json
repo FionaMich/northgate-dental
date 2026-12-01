@@ -170,7 +170,7 @@
         "typeVersion": 1,
         "position": [
           -40,
-          -400
+          -560
         ],
         "parameters": {
           "content": "## W14 Nora action tools (MCP)\n**Trigger:** n8n's MCP Server Trigger at `/mcp/nora-tools`, called only by Nora over the server's private network (Nginx does not route `/mcp/`).\n\nThree tools: `send_payment_link`, `reschedule_link`, `ask_receptionist`. Each is one call to a Supabase function as the signed-in patient; the function holds the rule (own visit only, verified session, price list, cancellation window, one email a day).",
@@ -186,7 +186,7 @@
         "typeVersion": 1,
         "position": [
           460,
-          -400
+          -560
         ],
         "parameters": {
           "content": "## Security and data\n- Bearer token `Nora MCP token` (n8n credential; the same value is in Nora's `.env`).\n- `session_token` is set by Nora's code from the verified session, never by the model.\n- The `apikey` header is the publishable key, which grants nothing on its own.\n- No run data is saved, failed or successful: a run holds a session token.",

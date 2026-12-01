@@ -12,13 +12,13 @@ A dental practice system and patient app for a fictional US dental group with th
 | Live status of every service | [status.84-12-126-31.sslip.io](https://status.84-12-126-31.sslip.io/status/northgate) |
 | The Android app, version 0.3.0 (a demo on fictional data) | [Download the APK](https://github.com/FionaMich/northgate-dental/releases/tag/app-v0.3.0) |
 
-| Home | Booking | Visit record |
-| --- | --- | --- |
-| ![Home screen](.github/readme/home.jpg) | ![Booking](.github/readme/booking.jpg) | ![Visit record](.github/readme/visit.jpg) |
+| Opening screen | Home | Booking | Visit record |
+| --- | --- | --- | --- |
+| ![Opening screen: a tooth being brushed while the app loads](.github/readme/loader.jpg) | ![Home screen](.github/readme/home.jpg) | ![Booking](.github/readme/booking.jpg) | ![Visit record](.github/readme/visit.jpg) |
 
-| Records | Aligner timer | Profile |
-| --- | --- | --- |
-| ![Records](.github/readme/records.jpg) | ![Aligner timer](.github/readme/aligner.jpg) | ![Profile](.github/readme/profile.jpg) |
+| Records | Aligner timer | Profile | Nora |
+| --- | --- | --- | --- |
+| ![Records](.github/readme/records.jpg) | ![Aligner timer](.github/readme/aligner.jpg) | ![Profile](.github/readme/profile.jpg) | ![Nora, the AI receptionist](.github/readme/assistant.png) |
 
 **The website:** [northgate-dental.vercel.app](https://northgate-dental.vercel.app): services and prices for every clinic, a page per service, the team, a voice call sample with Nora, an enquiry form and the staff portal.
 
@@ -317,8 +317,19 @@ If the page does not load: the Bastion refuses sessions from an IP outside `clie
 - **Credentials** are imported with `n8n import:credentials` from stdin inside the container, so passwords never sit on the VM's disk or in shell history. The Stripe key is read from the VM's own `.env` and never travels again.
 - **n8n never does AI.** The project rule is one assistant, built in LangGraph; n8n only runs triggered automations and, from section 09, publishes a few workflows as MCP tools for it.
 
-**The workflows** (each picture is the n8n editor; the green note says what triggers it and what it does, the red note
-what data it touches and which control protects it):
+**The project in n8n:** nine workflows in one project, each published, with the number of webhooks or calls it
+exposes:
+
+![The n8n project: W03 to W15, each published](.github/readme/n8n/workflows-overview.jpg)
+
+**All eight automations at a glance:**
+
+![The eight Northgate workflows in the n8n editor, two across](.github/readme/n8n/workflows-grid.jpg)
+
+**The workflows one by one.** Each picture is the n8n editor with its node groups opened. The green note says what
+triggers the workflow and what it does; the red note says what data it touches and which control protects it. Each
+group (for example "Create the link" in W04) bundles the nodes of one step and carries a one-line description, so a
+reviewer reads the flow as three or four steps instead of a dozen nodes:
 
 | W03 Cancel link | W04 Payment link |
 | --- | --- |
@@ -335,6 +346,25 @@ what data it touches and which control protects it):
 | W14 Nora action tools (MCP) | W15 Reschedule link |
 | --- | --- |
 | ![W14 Nora action tools over MCP](.github/readme/n8n/w14-nora-action-tools.jpg) | ![W15 Reschedule link](.github/readme/n8n/w15-reschedule-link.jpg) |
+
+**Successful runs.** The executions from end-to-end testing on 21 November, every one a success:
+
+![n8n executions: W03, W04, W06, W11 and W12, all successful](.github/readme/n8n/executions.jpg)
+
+Three of those runs opened up. Green nodes and edges are the path the run took, with the item count on each edge:
+
+- **W05, a Stripe payment received:** the webhook, the raw body kept byte for byte, `record_stripe_event()` verifying and recording it, then the "Accepted" answer, in 83 ms. The "Refused" branch stayed grey because the signature was valid.
+- **W12, a shop checkout:** order lines from Postgres, the Checkout request built, the order still open, the Stripe Checkout Session created and remembered, then the redirect to Stripe, in under 3 seconds.
+- **W03, a cancel link being opened:** the link described and the confirmation page sent, while the "Cancel it" row stayed grey. That is the design working: mail scanners open every link in an email, so opening one only shows the visit, and only pressing the button (a separate POST) cancels.
+
+| W05 Stripe payment received | W12 Shop checkout |
+| --- | --- |
+| ![W05 successful run: webhook, raw body, record event, accepted](.github/readme/n8n/w05-stripe-payment-received-successful.jpg) | ![W12 successful run: order lines to Stripe Checkout and redirect](.github/readme/n8n/w12-shop-checkout-successful.jpg) |
+
+![W03 successful run: opening the link shows the visit; the cancel row stays untouched](.github/readme/n8n/w03-cancel-link-successful.jpg)
+
+On the VM, successful runs deliberately keep no data (see Hardening above), so the live server shows that a run
+succeeded without storing anything a run touched; these pictures come from the local n8n used for testing.
 
 </details>
 

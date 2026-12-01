@@ -80,7 +80,7 @@ NOTES = {
         "- No run data is saved.",
     ),
 }
-WIDTH, HEIGHT, GAP = 460, 300, 60
+WIDTH, HEIGHT, GAP = 460, 300, 220   # the gap leaves room for an open node group's header above the nodes
 
 for path in sorted(pathlib.Path(__file__).parent.joinpath("workflows").glob("*.json")):
     data = json.loads(path.read_text())
