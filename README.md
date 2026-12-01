@@ -586,7 +586,7 @@ The always-on services run on one Oracle Cloud VM with Docker Compose. Everythin
 - **SSH only through Oracle Bastion.** Port 22 is closed to the internet. Sessions last at most three hours and can only be opened from one admin address. `infra/scripts/ssh-vm.sh` opens a session and signs in, in one command.
 - **Least-privilege security lists:** the public subnet takes 80 and 443 only. The private subnet takes 80 and 443, and SSH only from the bastion's subnet.
 - **Its own compartment,** and every resource tagged with product, environment and `managed_by=terraform`.
-- **Shape:** VM.Standard.E3.Flex (1 core, 8 GB) while Johannesburg has no free Ampere A1 capacity. `infra/terraform/oci/retry-a1.sh` checks Oracle's capacity report and moves to the Always Free A1 when it can. The new VM is built before the old one is removed, so a failed attempt never leaves the site without a server.
+- **Shape:** VM.Standard.E3.Flex (2 OCPUs, 16 GB) while Johannesburg has no free Ampere A1 capacity. `infra/terraform/oci/retry-a1.sh` checks Oracle's capacity report and moves to the Always Free A1 when it can. The new VM is built before the old one is removed, so a failed attempt never leaves the site without a server.
 
 - **Three networks:** `edge` faces the internet and only the WAF is on it; `app` is for services; `data` is internal-only, with no route in or out, and holds Presidio.
 - **Every container** has a pinned version, a memory limit, a health check and log rotation, and every image has amd64 and arm64 builds.
@@ -594,13 +594,25 @@ The always-on services run on one Oracle Cloud VM with Docker Compose. Everythin
 
 **Principles:** **infrastructure as code and immutable servers**: Terraform for both clouds; the VM is replaced, not patched by hand (`create_before_destroy`), and cloud-init hardens it on first boot.
 
+**Proof from the live account** (1 December 2026). The `northgate` compartment, read with the OCI CLI:
+
+![The northgate compartment from the OCI CLI: VCN, subnets, VM and load balancer](.github/readme/hosting/oci-northgate-live.jpg)
+
+- **One VCN, `10.20.0.0/16`,** split into a public subnet (`10.20.0.0/24`, where only the load balancer lives) and a private subnet (`10.20.1.0/24`) that refuses public IPs outright: `public IPs allowed: False`.
+- **The VM** is `VM.Standard.E3.Flex` with 2 OCPUs and 16 GB, running inside that private subnet.
+- **The Network Load Balancer** is the only public resource in the compartment.
+
+The same design checked from outside: the VM has a private address and no public one. Through the load balancer, port 22 is closed and only 80 and 443 answer.
+
+![The VM has only a private IP; through the load balancer port 22 is closed and 80 and 443 are open](.github/readme/deploy-06b/13-private-vm-proof.jpg)
+
 </details>
 
 <details>
 <summary><b>Hosting on the VM: one Docker Compose stack, three networks, a memory budget</b></summary>
 
 Everything server-side that is not Supabase or Vercel runs on one Oracle VM (`VM.Standard.E3.Flex`, 2 cores, 16 GB,
-Johannesburg, no public IP) as a single Docker Compose project in `/opt/northgate/infra`. Each service is pinned to an
+2 OCPUs, 16 GB, Johannesburg, no public IP) as a single Docker Compose project in `/opt/northgate/infra`. Each service is pinned to an
 exact image version and has a memory limit, so one runaway container cannot starve the others.
 
 | Service | Job | Memory limit | Networks | Reachable from the internet |
@@ -642,6 +654,22 @@ The AWS account holds backups only, so it is locked down to match. `infra/terraf
 - **Storage Lens dashboard** (`northgate-storage`, home region Stockholm) for what the account stores, where, and how it changes day by day. It answers the governance question "where does our data sit?" with numbers: total bytes and objects, by bucket, region and storage class, with 14 days of daily history. Today it covers the two buckets in eu-north-1: the nightly encrypted database backups and the CloudTrail audit log. A bucket that appears in another region, or a backup bucket that stops growing, shows here first. It is the free tier, so the numbers live in the console only.
 
 IAM Access Analyzer would normally be part of this baseline. AWS blocks it on free plan accounts with a service control policy, so it waits until the account is upgraded.
+
+**Proof from the live account.** After `terraform apply`, every control was read back from AWS rather than trusted from the plan:
+
+![CloudTrail logging in every region, account-wide S3 public access block, password policy and cost alerts](.github/readme/hosting/aws-baseline.jpg)
+
+**Storage Lens** answers "where does our data sit?" with numbers. On 30 November the account held 20.3 MB in about 4,300 objects across two buckets: the encrypted backups and the CloudTrail log. All of it sits in Europe (Stockholm), the account's fixed region. Steady day-on-day growth is the healthy shape: one more encrypted backup each night, and audit logs accumulating. A flat line on the backup bucket would mean the nightly job had stopped.
+
+![Storage Lens dashboard northgate-storage: 20.3 MB, 4.3 k objects, 2 buckets, 1 account](.github/readme/hosting/aws-storage-lens.png)
+
+**Two IAM users, one job each, and neither can sign in to the console:** they have access keys and no password. `northgate-backup-upload` lives on the VM and last acted five hours before this capture: the nightly backup. `northgate-backup-restore` lives on the laptop and was last used for the restore test nine days earlier. The key IDs are blurred.
+
+![IAM users: northgate-backup-restore and northgate-backup-upload, programmatic access only](.github/readme/hosting/aws-iam-users.png)
+
+What the VM's key can actually do was tested, not assumed. Someone who breaks into the VM can add a backup and nothing else:
+
+![The upload-only key: upload to nightly/ allowed; listing, reading, deleting and uploading elsewhere denied](.github/readme/deploy-06/07-s3-upload-only-proof.jpg)
 
 </details>
 
@@ -704,6 +732,12 @@ Losing the VM, or even the Oracle account, must never mean losing data.
 - **The keys to restore are kept off the VM:** the decryption key and the read-only key both stay elsewhere.
 - **The bucket:** blocks public access, keeps versions and encrypts again at rest. A lifecycle rule keeps 30 days.
 - **A monthly restore test** (`infra/scripts/restore-test.sh`) restores the latest file into Supabase's own Postgres image and counts the rows. A backup that has never been restored is not a backup.
+
+A backup from the VM in the private subnet, leaving through the NAT gateway, and a restore of an earlier backup on the laptop with the read-only key:
+
+![A nightly backup on the VM: dumped, encrypted and uploaded](.github/readme/deploy-06b/12-backup-new-vm.jpg)
+
+![The restore test decrypts on the laptop and restores into Supabase's Postgres image](.github/readme/deploy-06/08-restore-test.jpg)
 
 </details>
 
