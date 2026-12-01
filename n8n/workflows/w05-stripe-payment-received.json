@@ -108,7 +108,7 @@
         "typeVersion": 1,
         "position": [
           -40,
-          -500
+          -660
         ],
         "parameters": {
           "content": "## W05 Stripe payment received\n**Trigger:** Stripe's webhook `POST /webhook/stripe`.\n\nn8n only relays: the raw body and `Stripe-Signature` header go to `record_stripe_event()`, which checks the HMAC, refuses events older than 5 minutes, ignores repeats, checks the amount, marks the payment paid and queues the receipt.\n\n**Answers:** 200 `recorded`, `duplicate` or `ignored`; 400 for anything refused.",
@@ -124,7 +124,7 @@
         "typeVersion": 1,
         "position": [
           460,
-          -500
+          -660
         ],
         "parameters": {
           "content": "## Security and data\n- The signing secret is in Supabase Vault, loaded by GitHub Actions; never in n8n or Git.\n- The raw body is passed byte for byte; reformatting it would break the signature.\n- Failed runs keep no data: a Stripe event can carry the payer's email.",

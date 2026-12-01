@@ -118,7 +118,7 @@
         "typeVersion": 1,
         "position": [
           -40,
-          -400
+          -560
         ],
         "parameters": {
           "content": "## W04 Payment link\n**Trigger:** called by W06, the app (through W06) or, later, the assistant.\n\n1. `open_payment()` takes the price from the clinic's price list, never from the caller.\n2. Stripe Checkout Session, with the payment ID as the idempotency key (asking twice gives the same link).\n3. The session ID is stored so W05 can match Stripe's webhook.",
@@ -134,7 +134,7 @@
         "typeVersion": 1,
         "position": [
           460,
-          -400
+          -560
         ],
         "parameters": {
           "content": "## Security and data\n- Stripe receives an amount, a generic item name and our payment ID: no name, email or service.\n- Adaptive Pricing is off: always USD.\n- Stripe key: n8n credential `Stripe test mode` (encrypted in n8n, never in this JSON).\n- Database login: `northgate_payments_app`, three functions only.",
